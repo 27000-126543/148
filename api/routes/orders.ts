@@ -94,13 +94,13 @@ router.post('/', (req: Request, res: Response<ApiResponse<TradeOrder>>) => {
     createAccountTransaction(
       account.id, enterpriseId, 'freeze',
       totalAmount,
-      `委托买入配额${orderQuantity.toLocaleString()}吨，冻结交易资金`,
+      `委托买入配额${orderQuantity.toLocaleString()}吨，单价${orderPrice.toFixed(2)}元，冻结交易资金${totalAmount.toLocaleString()}元`,
       undefined, undefined, orderQuantity
     );
     createAccountTransaction(
       account.id, enterpriseId, 'freeze',
       fee,
-      `委托买入配额，冻结手续费（${settings.feeRate}%）`,
+      `委托买入配额，冻结手续费${fee.toFixed(2)}元（${settings.feeRate}%）`,
       undefined
     );
   } else if (type === 'sell') {
@@ -136,6 +136,8 @@ router.post('/', (req: Request, res: Response<ApiResponse<TradeOrder>>) => {
     deliveryDate,
     status: 'pending',
     createdAt: formatDateTime(new Date()),
+    frozenAmount: type === 'buy' ? totalAmount : 0,
+    frozenFee: type === 'buy' ? fee : 0,
   };
   
   dataStore.tradeOrders.unshift(order);

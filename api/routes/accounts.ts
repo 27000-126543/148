@@ -1,6 +1,7 @@
 import express from 'express';
 import { dataStore, generateId, formatDateTime } from '../store';
 import { ApiResponse, Account, AccountTransaction } from '../../shared/types';
+import { getOrCreateAccount } from '../services/matchingEngine';
 
 const router = express.Router();
 
@@ -35,13 +36,12 @@ router.get('/:id', (req, res) => {
 });
 
 router.get('/enterprise/:enterpriseId', (req, res) => {
-  const account = dataStore.accounts.find(a => a.enterpriseId === req.params.enterpriseId);
+  let account = dataStore.accounts.find(a => a.enterpriseId === req.params.enterpriseId);
   
   if (!account) {
-    return res.status(404).json({
-      success: false,
-      error: '企业账户不存在',
-    } as ApiResponse<null>);
+    const user = dataStore.users.find(u => u.id === req.params.enterpriseId);
+    const enterpriseName = user?.company || '未知企业';
+    account = getOrCreateAccount(req.params.enterpriseId, enterpriseName);
   }
   
   res.json({
@@ -72,6 +72,14 @@ router.get('/:id/transactions', (req, res) => {
 
 router.get('/enterprise/:enterpriseId/transactions', (req, res) => {
   const { type } = req.query;
+  
+  let account = dataStore.accounts.find(a => a.enterpriseId === req.params.enterpriseId);
+  if (!account) {
+    const user = dataStore.users.find(u => u.id === req.params.enterpriseId);
+    const enterpriseName = user?.company || '未知企业';
+    account = getOrCreateAccount(req.params.enterpriseId, enterpriseName);
+  }
+  
   let transactions = dataStore.accountTransactions.filter(
     t => t.enterpriseId === req.params.enterpriseId
   );

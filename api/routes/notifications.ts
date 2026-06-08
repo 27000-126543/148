@@ -112,10 +112,11 @@ router.get('/:id/voucher', (req: Request, res: Response<ApiResponse<{ downloadUr
 
   const voucherTypeMap: Record<string, { name: string; prefix: string }> = {
     emission: { name: '碳排放数据填报凭证', prefix: 'emission' },
-    verification: { name: '核查报告凭证', prefix: 'verification' },
+    verification: { name: '碳排放核查报告凭证', prefix: 'verification' },
     trade: { name: '交易合同凭证', prefix: 'contract' },
     quota: { name: '配额分配凭证', prefix: 'quota' },
-    finance: { name: '清算结算凭证', prefix: 'settlement' },
+    settlement: { name: '日清算凭证', prefix: 'settlement' },
+    finance: { name: '日清算凭证', prefix: 'settlement' },
     'monthly-report': { name: '月度运营报表', prefix: 'monthly-report' },
   };
 
@@ -167,16 +168,25 @@ router.get('/:id/voucher', (req: Request, res: Response<ApiResponse<{ downloadUr
         fileName = `配额分配凭证-${quota.enterpriseName}-${quota.year}年度.pdf`;
       }
       break;
+    case 'settlement':
     case 'finance':
       if (notification.relatedId?.startsWith('set')) {
         const settlement = dataStore.settlementRecords.find(s => s.id === notification.relatedId);
         if (settlement) {
           const dayStart = new Date(settlement.date + 'T00:00:00');
           const dayEnd = new Date(settlement.date + 'T23:59:59');
-          const dayContracts = dataStore.tradeContracts.filter(c => {
+          let dayContracts = dataStore.tradeContracts.filter(c => {
             const contractDate = new Date(c.createdAt);
             return contractDate >= dayStart && contractDate <= dayEnd;
-          }).map(c => ({
+          });
+          
+          if (notification.userRole === 'enterprise') {
+            dayContracts = dayContracts.filter(c => 
+              c.buyerId === notification.userId || c.sellerId === notification.userId
+            );
+          }
+          
+          const contracts = dayContracts.map(c => ({
             contractNo: c.contractNo,
             buyerName: c.buyerName,
             sellerName: c.sellerName,
@@ -186,15 +196,16 @@ router.get('/:id/voucher', (req: Request, res: Response<ApiResponse<{ downloadUr
             singleFee: c.fee,
             totalFee: c.totalFee,
             status: c.status,
+            side: c.buyerId === notification.userId ? 'buy' : c.sellerId === notification.userId ? 'sell' : undefined,
           }));
           
           voucherContent = {
             ...settlement,
-            contracts: dayContracts,
-            totalTrades: settlement.totalTrades,
-            totalVolume: settlement.totalVolume,
-            totalAmount: settlement.totalAmount,
-            totalFee: settlement.totalFee,
+            contracts,
+            totalTrades: dayContracts.length,
+            totalVolume: dayContracts.reduce((sum, c) => sum + c.quantity, 0),
+            totalAmount: dayContracts.reduce((sum, c) => sum + c.totalAmount, 0),
+            totalFee: dayContracts.reduce((sum, c) => sum + c.totalFee, 0),
           };
           fileName = `日清算凭证-${settlement.date}.pdf`;
         }

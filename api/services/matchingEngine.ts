@@ -418,17 +418,33 @@ export const generateDailySettlement = (date: Date, force: boolean = false) => {
     if (contract.status !== 'settled') {
       contract.status = 'settled';
       
+      const buyOrder = dataStore.tradeOrders.find(o => o.contractId === contract.id && o.type === 'buy');
+      const frozenAmount = buyOrder?.frozenAmount ?? contract.totalAmount;
+      const frozenFee = buyOrder?.frozenFee ?? contract.fee;
+      const totalFrozen = frozenAmount + frozenFee;
+      const totalActual = contract.totalAmount + contract.fee;
+      const diffAmount = totalFrozen - totalActual;
+      
       const buyerAccount = updateAccountBalance(
         contract.buyerId, contract.buyerName,
-        0, -contract.totalAmount - contract.fee,
+        diffAmount > 0 ? diffAmount : 0, -totalFrozen,
         0, 0
       );
       createAccountTransaction(
         buyerAccount.id, contract.buyerId, 'settlement_out',
-        contract.totalAmount + contract.fee,
-        `清算结转：购买配额${contract.quantity.toLocaleString()}吨，成交额${contract.totalAmount.toLocaleString()}元，手续费${contract.fee.toFixed(2)}元`,
+        totalActual,
+        `清算结转：购买配额${contract.quantity.toLocaleString()}吨，成交价${contract.price.toFixed(2)}元，成交额${contract.totalAmount.toLocaleString()}元，手续费${contract.fee.toFixed(2)}元`,
         contract.id
       );
+      
+      if (diffAmount > 0) {
+        createAccountTransaction(
+          buyerAccount.id, contract.buyerId, 'unfreeze',
+          diffAmount,
+          `差价退回：委托价${(buyOrder?.price ?? contract.price).toFixed(2)}元，成交价${contract.price.toFixed(2)}元，退回多冻结资金${diffAmount.toFixed(2)}元`,
+          contract.id
+        );
+      }
       
       const sellerAccount = updateAccountBalance(
         contract.sellerId, contract.sellerName,
@@ -438,7 +454,7 @@ export const generateDailySettlement = (date: Date, force: boolean = false) => {
       createAccountTransaction(
         sellerAccount.id, contract.sellerId, 'settlement_in',
         contract.totalAmount - contract.fee,
-        `清算入账：出售配额${contract.quantity.toLocaleString()}吨，成交额${contract.totalAmount.toLocaleString()}元，扣手续费${contract.fee.toFixed(2)}元，实收${(contract.totalAmount - contract.fee).toFixed(2)}元`,
+        `清算入账：出售配额${contract.quantity.toLocaleString()}吨，成交价${contract.price.toFixed(2)}元，成交额${contract.totalAmount.toLocaleString()}元，扣手续费${contract.fee.toFixed(2)}元，实收${(contract.totalAmount - contract.fee).toFixed(2)}元`,
         contract.id
       );
       
