@@ -92,13 +92,13 @@ router.post('/', (req: Request, res: Response<ApiResponse<TradeOrder>>) => {
     );
     
     createAccountTransaction(
-      account.id, enterpriseId, 'trade_out',
+      account.id, enterpriseId, 'freeze',
       totalAmount,
       `委托买入配额${orderQuantity.toLocaleString()}吨，冻结交易资金`,
       undefined, undefined, orderQuantity
     );
     createAccountTransaction(
-      account.id, enterpriseId, 'fee',
+      account.id, enterpriseId, 'freeze',
       fee,
       `委托买入配额，冻结手续费（${settings.feeRate}%）`,
       undefined
@@ -119,7 +119,7 @@ router.post('/', (req: Request, res: Response<ApiResponse<TradeOrder>>) => {
     );
     
     createAccountTransaction(
-      account.id, enterpriseId, 'trade_in',
+      account.id, enterpriseId, 'freeze',
       0,
       `委托卖出配额${orderQuantity.toLocaleString()}吨，冻结配额`,
       undefined, undefined, orderQuantity
@@ -197,13 +197,13 @@ router.put('/:id/cancel', (req: Request, res: Response<ApiResponse<TradeOrder>>)
     );
     
     createAccountTransaction(
-      account.id, order.enterpriseId, 'settlement_in',
+      account.id, order.enterpriseId, 'unfreeze',
       totalAmount,
       `撤销买入委托，解冻交易资金`,
       undefined, order.id, order.quantity
     );
     createAccountTransaction(
-      account.id, order.enterpriseId, 'settlement_in',
+      account.id, order.enterpriseId, 'unfreeze',
       fee,
       `撤销买入委托，解冻手续费`,
       undefined, order.id
@@ -217,7 +217,7 @@ router.put('/:id/cancel', (req: Request, res: Response<ApiResponse<TradeOrder>>)
     );
     
     createAccountTransaction(
-      account.id, order.enterpriseId, 'settlement_in',
+      account.id, order.enterpriseId, 'unfreeze',
       0,
       `撤销卖出委托，解冻配额${frozenQuota.toLocaleString()}吨`,
       undefined, order.id, frozenQuota

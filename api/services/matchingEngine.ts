@@ -115,42 +115,27 @@ export const matchOrders = (): TradeContract[] => {
 
         const buyerAccount = updateAccountBalance(
           buyOrder.enterpriseId, buyOrder.enterpriseName,
-          -totalAmount - singleFee, totalAmount + singleFee,
+          0, 0,
           quantity, 0
         );
         createAccountTransaction(
-          buyerAccount.id, buyOrder.enterpriseId, 'trade_out',
-          totalAmount,
-          `购买配额${quantity.toLocaleString()}吨，单价${matchPrice.toFixed(2)}元，交易金额${totalAmount.toLocaleString()}元`,
+          buyerAccount.id, buyOrder.enterpriseId, 'quota_in',
+          0,
+          `买入配额${quantity.toLocaleString()}吨，单价${matchPrice.toFixed(2)}元`,
           contract.id, buyOrder.id, quantity
-        );
-        createAccountTransaction(
-          buyerAccount.id, buyOrder.enterpriseId, 'fee',
-          singleFee,
-          `交易手续费（${dataStore.tradeSettings.feeRate}%）`,
-          contract.id
         );
 
         const sellerAccount = updateAccountBalance(
           sellOrder.enterpriseId, sellOrder.enterpriseName,
-          totalAmount - singleFee, 0,
+          0, 0,
           -quantity, -quantity
         );
         createAccountTransaction(
-          sellerAccount.id, sellOrder.enterpriseId, 'trade_in',
-          totalAmount,
-          `出售配额${quantity.toLocaleString()}吨，单价${matchPrice.toFixed(2)}元，交易金额${totalAmount.toLocaleString()}元`,
+          sellerAccount.id, sellOrder.enterpriseId, 'quota_out',
+          0,
+          `卖出配额${quantity.toLocaleString()}吨，单价${matchPrice.toFixed(2)}元`,
           contract.id, sellOrder.id, -quantity
         );
-        createAccountTransaction(
-          sellerAccount.id, sellOrder.enterpriseId, 'fee',
-          singleFee,
-          `交易手续费（${dataStore.tradeSettings.feeRate}%）`,
-          contract.id
-        );
-
-        dataStore.exchangeAccount.feeIncome += totalFee;
-        dataStore.exchangeAccount.balance += totalFee;
 
         const buyerQuota = dataStore.quotas.find(q => q.enterpriseId === buyOrder.enterpriseId && q.year === new Date().getFullYear() - 1);
         if (buyerQuota) {
@@ -409,7 +394,7 @@ export const generateDailySettlement = (date: Date, force: boolean = false) => {
   const totalTrades = dayContracts.length;
   const totalVolume = dayContracts.reduce((sum, c) => sum + c.quantity, 0);
   const totalAmount = dayContracts.reduce((sum, c) => sum + c.totalAmount, 0);
-  const totalFee = dayContracts.reduce((sum, c) => sum + c.fee * 2, 0);
+  const totalFee = dayContracts.reduce((sum, c) => sum + c.totalFee, 0);
 
   const settlement: SettlementRecord = {
     id: existingSettlement?.id || generateId('set'),
@@ -419,7 +404,7 @@ export const generateDailySettlement = (date: Date, force: boolean = false) => {
     totalAmount,
     totalFee,
     status: 'completed',
-    createdAt: formatDateTime(new Date()),
+    createdAt: existingSettlement?.createdAt || formatDateTime(new Date()),
   };
 
   if (existingSettlement) {
@@ -433,17 +418,32 @@ export const generateDailySettlement = (date: Date, force: boolean = false) => {
     if (contract.status !== 'settled') {
       contract.status = 'settled';
       
-      updateAccountBalance(
+      const buyerAccount = updateAccountBalance(
         contract.buyerId, contract.buyerName,
         0, -contract.totalAmount - contract.fee,
         0, 0
       );
-      
-      updateAccountBalance(
-        contract.sellerId, contract.sellerName,
-        0, 0,
-        0, -contract.quantity
+      createAccountTransaction(
+        buyerAccount.id, contract.buyerId, 'settlement_out',
+        contract.totalAmount + contract.fee,
+        `清算结转：购买配额${contract.quantity.toLocaleString()}吨，成交额${contract.totalAmount.toLocaleString()}元，手续费${contract.fee.toFixed(2)}元`,
+        contract.id
       );
+      
+      const sellerAccount = updateAccountBalance(
+        contract.sellerId, contract.sellerName,
+        contract.totalAmount - contract.fee, 0,
+        0, 0
+      );
+      createAccountTransaction(
+        sellerAccount.id, contract.sellerId, 'settlement_in',
+        contract.totalAmount - contract.fee,
+        `清算入账：出售配额${contract.quantity.toLocaleString()}吨，成交额${contract.totalAmount.toLocaleString()}元，扣手续费${contract.fee.toFixed(2)}元，实收${(contract.totalAmount - contract.fee).toFixed(2)}元`,
+        contract.id
+      );
+      
+      dataStore.exchangeAccount.feeIncome += contract.totalFee;
+      dataStore.exchangeAccount.balance += contract.totalFee;
     }
   });
 

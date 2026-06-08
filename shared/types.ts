@@ -220,7 +220,7 @@ export interface AccountTransaction {
   id: string;
   accountId: string;
   enterpriseId: string;
-  type: 'deposit' | 'withdraw' | 'trade_in' | 'trade_out' | 'fee' | 'settlement_in' | 'settlement_out';
+  type: 'deposit' | 'withdraw' | 'trade_in' | 'trade_out' | 'fee' | 'settlement_in' | 'settlement_out' | 'quota_in' | 'quota_out' | 'freeze' | 'unfreeze';
   amount: number;
   quotaAmount?: number;
   relatedContractId?: string;

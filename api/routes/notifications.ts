@@ -128,44 +128,94 @@ router.get('/:id/voucher', (req: Request, res: Response<ApiResponse<{ downloadUr
       voucherContent = dataStore.emissionData.find(e => e.id === notification.relatedId);
       if (voucherContent) {
         const emission = voucherContent as { enterpriseName: string; year: number };
-        fileName = `碳排放填报凭证-${emission.enterpriseName}-${emission.year}.pdf`;
+        fileName = `碳排放数据填报凭证-${emission.enterpriseName}-${emission.year}年度.pdf`;
       }
       break;
     case 'verification':
       voucherContent = dataStore.verificationReports.find(v => v.id === notification.relatedId);
       if (voucherContent) {
         const verification = voucherContent as { enterpriseName: string; year: number };
-        fileName = `核查报告凭证-${verification.enterpriseName}-${verification.year}.pdf`;
+        fileName = `碳排放核查报告凭证-${verification.enterpriseName}-${verification.year}年度.pdf`;
       }
       break;
     case 'trade':
-      voucherContent = dataStore.tradeContracts.find(c => c.id === notification.relatedId);
-      if (voucherContent) {
-        const contract = voucherContent as { contractNo: string };
-        fileName = `交易合同-${contract.contractNo}.pdf`;
+      const contract = dataStore.tradeContracts.find(c => c.id === notification.relatedId);
+      if (contract) {
+        voucherContent = {
+          ...contract,
+          contractNo: contract.contractNo,
+          buyerName: contract.buyerName,
+          sellerName: contract.sellerName,
+          price: contract.price,
+          quantity: contract.quantity,
+          totalAmount: contract.totalAmount,
+          fee: contract.fee,
+          buyerFee: contract.buyerFee,
+          sellerFee: contract.sellerFee,
+          totalFee: contract.totalFee,
+          status: contract.status,
+          deliveryDate: contract.deliveryDate,
+          createdAt: contract.createdAt,
+        };
+        fileName = `交易合同凭证-${contract.contractNo}.pdf`;
       }
       break;
     case 'quota':
       voucherContent = dataStore.quotas.find(q => q.id === notification.relatedId);
       if (voucherContent) {
         const quota = voucherContent as { enterpriseName: string; year: number };
-        fileName = `配额分配凭证-${quota.enterpriseName}-${quota.year}.pdf`;
+        fileName = `配额分配凭证-${quota.enterpriseName}-${quota.year}年度.pdf`;
       }
       break;
     case 'finance':
       if (notification.relatedId?.startsWith('set')) {
-        voucherContent = dataStore.settlementRecords.find(s => s.id === notification.relatedId);
-        if (voucherContent) {
-          const settlement = voucherContent as { date: string };
+        const settlement = dataStore.settlementRecords.find(s => s.id === notification.relatedId);
+        if (settlement) {
+          const dayStart = new Date(settlement.date + 'T00:00:00');
+          const dayEnd = new Date(settlement.date + 'T23:59:59');
+          const dayContracts = dataStore.tradeContracts.filter(c => {
+            const contractDate = new Date(c.createdAt);
+            return contractDate >= dayStart && contractDate <= dayEnd;
+          }).map(c => ({
+            contractNo: c.contractNo,
+            buyerName: c.buyerName,
+            sellerName: c.sellerName,
+            quantity: c.quantity,
+            price: c.price,
+            totalAmount: c.totalAmount,
+            singleFee: c.fee,
+            totalFee: c.totalFee,
+            status: c.status,
+          }));
+          
+          voucherContent = {
+            ...settlement,
+            contracts: dayContracts,
+            totalTrades: settlement.totalTrades,
+            totalVolume: settlement.totalVolume,
+            totalAmount: settlement.totalAmount,
+            totalFee: settlement.totalFee,
+          };
           fileName = `日清算凭证-${settlement.date}.pdf`;
         }
       }
       break;
     case 'monthly-report':
-      voucherContent = dataStore.monthlyReports.find(r => r.id === notification.relatedId);
-      if (voucherContent) {
-        const report = voucherContent as { year: number; month: number };
-        fileName = `月度运营报表-${report.year}年${report.month}月.pdf`;
+      const report = dataStore.monthlyReports.find(r => r.id === notification.relatedId);
+      if (report) {
+        voucherContent = {
+          ...report,
+          year: report.year,
+          month: report.month,
+          totalTrades: report.totalTrades,
+          totalVolume: report.totalVolume,
+          totalAmount: report.totalAmount,
+          totalFee: report.totalFee,
+          activeEnterprises: report.activeEnterprises,
+          avgPrice: report.avgPrice,
+          createdAt: report.createdAt,
+        };
+        fileName = `月度运营报表-${report.year}年${String(report.month).padStart(2, '0')}月.pdf`;
       }
       break;
   }
