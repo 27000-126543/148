@@ -426,63 +426,74 @@ export const generateDailySettlement = (date: Date, force: boolean = false) => {
   }
 
   dayContracts.forEach(contract => {
-    contract.status = 'settled';
-    
-    updateAccountBalance(
-      contract.buyerId, contract.buyerName,
-      0, -contract.totalAmount - contract.fee,
-      0, 0
-    );
-    
-    updateAccountBalance(
-      contract.sellerId, contract.sellerName,
-      0, 0,
-      0, -contract.quantity
-    );
+    if (contract.status !== 'settled') {
+      contract.status = 'settled';
+      
+      updateAccountBalance(
+        contract.buyerId, contract.buyerName,
+        0, -contract.totalAmount - contract.fee,
+        0, 0
+      );
+      
+      updateAccountBalance(
+        contract.sellerId, contract.sellerName,
+        0, 0,
+        0, -contract.quantity
+      );
+    }
   });
 
-  const financeUsers = dataStore.users.filter(u => u.role === 'finance');
-  financeUsers.forEach(finance => {
-    const notification: Notification = {
-      id: generateId('n'),
-      userId: finance.id,
-      userRole: 'finance',
-      type: 'finance',
-      title: `${dateStr}清算完成`,
-      content: `${dateStr}交易清算已完成，成交${totalTrades}笔，成交量${totalVolume.toLocaleString()}吨，成交额${(totalAmount / 10000).toFixed(2)}万元，手续费收入${(totalFee / 10000).toFixed(2)}万元。`,
-      relatedId: settlement.id,
-      relatedType: 'settlement',
-      hasVoucher: true,
-      voucherUrl: `/vouchers/settlement-${dateStr}.pdf`,
-      isRead: false,
-      createdAt: formatDateTime(new Date()),
-    };
-    dataStore.notifications.unshift(notification);
-  });
+  if (!existingSettlement || force) {
+    const financeUsers = dataStore.users.filter(u => u.role === 'finance');
+    financeUsers.forEach(finance => {
+      const existingNotification = dataStore.notifications.find(
+        n => n.relatedId === settlement.id && n.relatedType === 'settlement' && n.userId === finance.id
+      );
+      if (!existingNotification) {
+        const notification: Notification = {
+          id: generateId('n'),
+          userId: finance.id,
+          userRole: 'finance',
+          type: 'finance',
+          title: `${dateStr}清算完成`,
+          content: `${dateStr}交易清算已完成，成交${totalTrades}笔，成交量${totalVolume.toLocaleString()}吨，成交额${(totalAmount / 10000).toFixed(2)}万元，手续费收入${(totalFee / 10000).toFixed(2)}万元。`,
+          relatedId: settlement.id,
+          relatedType: 'settlement',
+          hasVoucher: true,
+          voucherUrl: `/vouchers/settlement-${dateStr}.pdf`,
+          isRead: false,
+          createdAt: formatDateTime(new Date()),
+        };
+        dataStore.notifications.unshift(notification);
+      }
+    });
 
-  const enterpriseIds = new Set(dayContracts.flatMap(c => [c.buyerId, c.sellerId]));
-  enterpriseIds.forEach(enterpriseId => {
-    const enterpriseContracts = dayContracts.filter(c => c.buyerId === enterpriseId || c.sellerId === enterpriseId);
-    const enterpriseName = enterpriseContracts[0]?.buyerId === enterpriseId 
-      ? enterpriseContracts[0].buyerName 
-      : enterpriseContracts[0]?.sellerName;
-    
-    const notification: Notification = {
-      id: generateId('n'),
-      userId: enterpriseId,
-      userRole: 'enterprise',
-      type: 'finance',
-      title: `${dateStr}交易清算完成`,
-      content: `贵公司${dateStr}共有${enterpriseContracts.length}笔交易完成清算，请查看资金账户变动详情。`,
-      relatedId: settlement.id,
-      relatedType: 'settlement',
-      hasVoucher: true,
-      voucherUrl: `/vouchers/settlement-${dateStr}-${enterpriseId}.pdf`,
-      isRead: false,
-      createdAt: formatDateTime(new Date()),
-    };
-    dataStore.notifications.unshift(notification);
-  });
+    const enterpriseIds = new Set(dayContracts.flatMap(c => [c.buyerId, c.sellerId]));
+    enterpriseIds.forEach(enterpriseId => {
+      const enterpriseContracts = dayContracts.filter(c => c.buyerId === enterpriseId || c.sellerId === enterpriseId);
+      
+      const existingNotification = dataStore.notifications.find(
+        n => n.relatedId === settlement.id && n.relatedType === 'settlement' && n.userId === enterpriseId
+      );
+      if (!existingNotification) {
+        const notification: Notification = {
+          id: generateId('n'),
+          userId: enterpriseId,
+          userRole: 'enterprise',
+          type: 'finance',
+          title: `${dateStr}交易清算完成`,
+          content: `贵公司${dateStr}共有${enterpriseContracts.length}笔交易完成清算，请查看资金账户变动详情。`,
+          relatedId: settlement.id,
+          relatedType: 'settlement',
+          hasVoucher: true,
+          voucherUrl: `/vouchers/settlement-${dateStr}-${enterpriseId}.pdf`,
+          isRead: false,
+          createdAt: formatDateTime(new Date()),
+        };
+        dataStore.notifications.unshift(notification);
+      }
+    });
+  }
 
   return settlement;
 };

@@ -92,7 +92,7 @@ router.put('/read-all', (req: Request, res: Response<ApiResponse<{ updated: numb
   });
 });
 
-router.get('/:id/voucher', (req: Request, res: Response) => {
+router.get('/:id/voucher', (req: Request, res: Response<ApiResponse<{ downloadUrl: string; fileName: string; voucherType: string; voucherTypeName: string; content: unknown }>>) => {
   const { id } = req.params;
   
   const notification = dataStore.notifications.find(n => n.id === id);
@@ -100,23 +100,86 @@ router.get('/:id/voucher', (req: Request, res: Response) => {
     return res.json({
       success: false,
       error: '消息不存在',
-    });
+    } as ApiResponse);
   }
   
   if (!notification.hasVoucher) {
     return res.json({
       success: false,
       error: '该消息无凭证可下载',
-    });
+    } as ApiResponse);
+  }
+
+  const voucherTypeMap: Record<string, { name: string; prefix: string }> = {
+    emission: { name: '碳排放数据填报凭证', prefix: 'emission' },
+    verification: { name: '核查报告凭证', prefix: 'verification' },
+    trade: { name: '交易合同凭证', prefix: 'contract' },
+    quota: { name: '配额分配凭证', prefix: 'quota' },
+    finance: { name: '清算结算凭证', prefix: 'settlement' },
+    'monthly-report': { name: '月度运营报表', prefix: 'monthly-report' },
+  };
+
+  const typeInfo = voucherTypeMap[notification.relatedType] || { name: '业务凭证', prefix: 'voucher' };
+  let voucherContent: unknown = null;
+  let fileName = `${typeInfo.prefix}-${notification.relatedId}.pdf`;
+
+  switch (notification.relatedType) {
+    case 'emission':
+      voucherContent = dataStore.emissionData.find(e => e.id === notification.relatedId);
+      if (voucherContent) {
+        const emission = voucherContent as { enterpriseName: string; year: number };
+        fileName = `碳排放填报凭证-${emission.enterpriseName}-${emission.year}.pdf`;
+      }
+      break;
+    case 'verification':
+      voucherContent = dataStore.verificationReports.find(v => v.id === notification.relatedId);
+      if (voucherContent) {
+        const verification = voucherContent as { enterpriseName: string; year: number };
+        fileName = `核查报告凭证-${verification.enterpriseName}-${verification.year}.pdf`;
+      }
+      break;
+    case 'trade':
+      voucherContent = dataStore.tradeContracts.find(c => c.id === notification.relatedId);
+      if (voucherContent) {
+        const contract = voucherContent as { contractNo: string };
+        fileName = `交易合同-${contract.contractNo}.pdf`;
+      }
+      break;
+    case 'quota':
+      voucherContent = dataStore.quotas.find(q => q.id === notification.relatedId);
+      if (voucherContent) {
+        const quota = voucherContent as { enterpriseName: string; year: number };
+        fileName = `配额分配凭证-${quota.enterpriseName}-${quota.year}.pdf`;
+      }
+      break;
+    case 'finance':
+      if (notification.relatedId?.startsWith('set')) {
+        voucherContent = dataStore.settlementRecords.find(s => s.id === notification.relatedId);
+        if (voucherContent) {
+          const settlement = voucherContent as { date: string };
+          fileName = `日清算凭证-${settlement.date}.pdf`;
+        }
+      }
+      break;
+    case 'monthly-report':
+      voucherContent = dataStore.monthlyReports.find(r => r.id === notification.relatedId);
+      if (voucherContent) {
+        const report = voucherContent as { year: number; month: number };
+        fileName = `月度运营报表-${report.year}年${report.month}月.pdf`;
+      }
+      break;
   }
   
   res.json({
     success: true,
     data: {
-      downloadUrl: notification.voucherUrl,
-      fileName: `voucher-${id}.pdf`,
-      message: '凭证下载成功（模拟）',
+      downloadUrl: notification.voucherUrl || `/api/vouchers/${fileName}`,
+      fileName,
+      voucherType: notification.relatedType,
+      voucherTypeName: typeInfo.name,
+      content: voucherContent,
     },
+    message: '凭证信息获取成功',
   });
 });
 
