@@ -55,6 +55,8 @@ export interface TradeOrder {
   createdAt: string;
   matchedAt?: string;
   contractId?: string;
+  frozenAmount?: number;
+  frozenFee?: number;
 }
 
 export interface TradeContract {
