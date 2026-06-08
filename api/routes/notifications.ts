@@ -100,14 +100,14 @@ router.get('/:id/voucher', (req: Request, res: Response<ApiResponse<{ downloadUr
     return res.json({
       success: false,
       error: '消息不存在',
-    } as ApiResponse);
+    } as ApiResponse<null>);
   }
   
   if (!notification.hasVoucher) {
     return res.json({
       success: false,
       error: '该消息无凭证可下载',
-    } as ApiResponse);
+    } as ApiResponse<null>);
   }
 
   const voucherTypeMap: Record<string, { name: string; prefix: string }> = {

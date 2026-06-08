@@ -69,6 +69,9 @@ export interface TradeContract {
   quantity: number;
   totalAmount: number;
   fee: number;
+  buyerFee: number;
+  sellerFee: number;
+  totalFee: number;
   deliveryDate: string;
   status: 'locked' | 'delivered' | 'settled';
   createdAt: string;

@@ -33,7 +33,7 @@ router.get('/settlement/:date', (req: Request, res: Response<ApiResponse<{ settl
     return res.status(404).json({
       success: false,
       error: '清算记录不存在',
-    } as ApiResponse);
+    } as ApiResponse<null>);
   }
   
   const dayStart = new Date(date + 'T00:00:00');

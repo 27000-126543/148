@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Layout, StatusBadge, ConfirmModal, MessageModal } from '@/components';
-import { useNotifications, useAuth } from '@/store';
-import { notificationAPI } from '@/api';
+import { useAppStore, useAuth } from '@/store';
+import { notificationAPI, VoucherInfo } from '@/api';
 import { Notification } from '../../shared/types';
 import { Bell, CheckCheck, Filter, Download, X, FileText, TrendingUp, AlertTriangle, Settings, CreditCard } from 'lucide-react';
 
@@ -32,23 +32,28 @@ const typeLabels: Record<string, string> = {
 
 export default function MessageCenter() {
   const { user } = useAuth();
-  const { notifications, unreadCount, markNotificationRead, markAllNotificationsRead, addNotification } = useNotifications();
+  const { notifications, markNotificationRead, markAllNotificationsRead, fetchNotifications } = useAppStore();
   const [activeType, setActiveType] = useState<string>('all');
   const [selectedMessage, setSelectedMessage] = useState<Notification | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [voucherInfo, setVoucherInfo] = useState<VoucherInfo | null>(null);
+  const [showVoucherModal, setShowVoucherModal] = useState(false);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   useEffect(() => {
     const loadData = async () => {
       try {
-        await notificationAPI.getList();
+        await fetchNotifications();
       } finally {
         setLoading(false);
       }
     };
     loadData();
-  }, []);
+  }, [fetchNotifications]);
+
+  const unreadCount = notifications.filter(n => !n.isRead).length;
 
   const filteredMessages = activeType === 'all'
     ? notifications
@@ -74,8 +79,29 @@ export default function MessageCenter() {
   };
 
   const handleDownload = async (message: Notification) => {
-    if (message.hasVoucher && message.voucherUrl) {
-      window.open(message.voucherUrl, '_blank');
+    if (!message.hasVoucher) return;
+    
+    setDownloadingId(message.id);
+    try {
+      const voucher = await notificationAPI.downloadVoucher(message.id);
+      setVoucherInfo(voucher);
+      setShowVoucherModal(true);
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  const handleConfirmDownload = () => {
+    if (voucherInfo) {
+      const link = document.createElement('a');
+      link.href = voucherInfo.downloadUrl;
+      link.download = voucherInfo.fileName;
+      link.target = '_blank';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setShowVoucherModal(false);
+      setVoucherInfo(null);
     }
   };
 
@@ -298,6 +324,78 @@ export default function MessageCenter() {
         content={`确定要将所有 ${unreadCount} 条未读消息标记为已读吗？`}
         confirmText="确认已读"
       />
+
+      {voucherInfo && (
+        <>
+          <div
+            className={`fixed inset-0 bg-black/50 z-50 ${showVoucherModal ? 'opacity-100' : 'opacity-0 pointer-events-none'} transition-opacity`}
+            onClick={() => setShowVoucherModal(false)}
+          />
+          <div className={`fixed inset-x-0 top-1/2 -translate-y-1/2 max-w-lg mx-auto z-50 ${showVoucherModal ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'} transition-all`}>
+            <div className="bg-white rounded-xl shadow-xl p-6 mx-4">
+              <div className="flex items-start justify-between mb-6">
+                <div className="flex items-start gap-3">
+                  <div className="w-12 h-12 rounded-lg bg-emerald-100 flex items-center justify-center">
+                    <FileText className="h-6 w-6 text-emerald-600" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-semibold text-slate-800">下载凭证</h3>
+                    <p className="text-sm text-slate-500 mt-1">
+                      {voucherInfo.voucherTypeName}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowVoucherModal(false)}
+                  className="text-slate-400 hover:text-slate-600"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div className="bg-slate-50 rounded-lg p-4">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-slate-500">凭证名称</span>
+                    <span className="font-medium text-slate-800">{voucherInfo.fileName}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm mt-2">
+                    <span className="text-slate-500">凭证类型</span>
+                    <span className="font-medium text-emerald-600">{voucherInfo.voucherTypeName}</span>
+                  </div>
+                </div>
+
+                <div className="bg-amber-50 rounded-lg p-4 border border-amber-200">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-sm font-medium text-amber-800">提示</p>
+                      <p className="text-sm text-amber-700 mt-1">
+                        点击下载后将在新窗口打开凭证文件，您可以保存到本地。
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-3 pt-2">
+                  <button
+                    onClick={() => setShowVoucherModal(false)}
+                    className="px-6 py-2.5 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors"
+                  >
+                    取消
+                  </button>
+                  <button
+                    onClick={handleConfirmDownload}
+                    className="px-6 py-2.5 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors flex items-center gap-2"
+                  >
+                    <Download className="h-4 w-4" /> 确认下载
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </Layout>
   );
 }

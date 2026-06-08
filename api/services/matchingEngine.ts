@@ -1,7 +1,7 @@
 import { TradeOrder, TradeContract, Notification, EmissionData, VerificationReport, MonthlyReport, SettlementRecord, Account, AccountTransaction } from '../../shared/types';
 import { dataStore, generateId, formatDateTime, formatDate } from '../store';
 
-const getOrCreateAccount = (enterpriseId: string, enterpriseName: string): Account => {
+export const getOrCreateAccount = (enterpriseId: string, enterpriseName: string): Account => {
   let account = dataStore.accounts.find(a => a.enterpriseId === enterpriseId);
   if (!account) {
     account = {
@@ -19,7 +19,7 @@ const getOrCreateAccount = (enterpriseId: string, enterpriseName: string): Accou
   return account;
 };
 
-const createAccountTransaction = (
+export const createAccountTransaction = (
   accountId: string,
   enterpriseId: string,
   type: AccountTransaction['type'],
@@ -45,7 +45,7 @@ const createAccountTransaction = (
   return transaction;
 };
 
-const updateAccountBalance = (
+export const updateAccountBalance = (
   enterpriseId: string,
   enterpriseName: string,
   amountChange: number,
@@ -82,7 +82,8 @@ export const matchOrders = (): TradeContract[] => {
         const matchPrice = (buyOrder.price + sellOrder.price) / 2;
         const quantity = Math.min(buyOrder.quantity, sellOrder.quantity);
         const totalAmount = matchPrice * quantity;
-        const fee = totalAmount * (dataStore.tradeSettings.feeRate / 100);
+        const singleFee = totalAmount * (dataStore.tradeSettings.feeRate / 100);
+        const totalFee = singleFee * 2;
         
         const contract: TradeContract = {
           id: generateId('ctr'),
@@ -94,7 +95,10 @@ export const matchOrders = (): TradeContract[] => {
           price: matchPrice,
           quantity,
           totalAmount,
-          fee,
+          fee: singleFee,
+          buyerFee: singleFee,
+          sellerFee: singleFee,
+          totalFee,
           deliveryDate: buyOrder.deliveryDate,
           status: 'locked',
           createdAt: formatDateTime(new Date()),
@@ -111,7 +115,7 @@ export const matchOrders = (): TradeContract[] => {
 
         const buyerAccount = updateAccountBalance(
           buyOrder.enterpriseId, buyOrder.enterpriseName,
-          -totalAmount - fee, totalAmount + fee,
+          -totalAmount - singleFee, totalAmount + singleFee,
           quantity, 0
         );
         createAccountTransaction(
@@ -122,14 +126,14 @@ export const matchOrders = (): TradeContract[] => {
         );
         createAccountTransaction(
           buyerAccount.id, buyOrder.enterpriseId, 'fee',
-          fee,
+          singleFee,
           `交易手续费（${dataStore.tradeSettings.feeRate}%）`,
           contract.id
         );
 
         const sellerAccount = updateAccountBalance(
           sellOrder.enterpriseId, sellOrder.enterpriseName,
-          totalAmount - fee, 0,
+          totalAmount - singleFee, 0,
           -quantity, -quantity
         );
         createAccountTransaction(
@@ -140,13 +144,13 @@ export const matchOrders = (): TradeContract[] => {
         );
         createAccountTransaction(
           sellerAccount.id, sellOrder.enterpriseId, 'fee',
-          fee,
+          singleFee,
           `交易手续费（${dataStore.tradeSettings.feeRate}%）`,
           contract.id
         );
 
-        dataStore.exchangeAccount.feeIncome += fee * 2;
-        dataStore.exchangeAccount.balance += fee * 2;
+        dataStore.exchangeAccount.feeIncome += totalFee;
+        dataStore.exchangeAccount.balance += totalFee;
 
         const buyerQuota = dataStore.quotas.find(q => q.enterpriseId === buyOrder.enterpriseId && q.year === new Date().getFullYear() - 1);
         if (buyerQuota) {
@@ -180,7 +184,7 @@ const createMatchNotifications = (buyOrder: TradeOrder, sellOrder: TradeOrder, c
     userRole: 'enterprise',
     type: 'trade',
     title: '交易撮合成功',
-    content: `您的买单（ID: ${buyOrder.id}）已撮合成功，成交价格${contract.price.toFixed(2)}元/吨，成交数量${contract.quantity.toLocaleString()}吨，交易金额${contract.totalAmount.toLocaleString()}元，手续费${contract.fee.toLocaleString()}元。`,
+    content: `您的买单（ID: ${buyOrder.id}）已撮合成功，成交价格${contract.price.toFixed(2)}元/吨，成交数量${contract.quantity.toLocaleString()}吨，交易金额${contract.totalAmount.toLocaleString()}元，您应付手续费${contract.buyerFee.toLocaleString()}元。`,
     relatedId: contract.id,
     relatedType: 'contract',
     hasVoucher: true,
@@ -195,7 +199,7 @@ const createMatchNotifications = (buyOrder: TradeOrder, sellOrder: TradeOrder, c
     userRole: 'enterprise',
     type: 'trade',
     title: '交易撮合成功',
-    content: `您的卖单（ID: ${sellOrder.id}）已撮合成功，成交价格${contract.price.toFixed(2)}元/吨，成交数量${contract.quantity.toLocaleString()}吨，交易金额${contract.totalAmount.toLocaleString()}元，手续费${contract.fee.toLocaleString()}元。`,
+    content: `您的卖单（ID: ${sellOrder.id}）已撮合成功，成交价格${contract.price.toFixed(2)}元/吨，成交数量${contract.quantity.toLocaleString()}吨，交易金额${contract.totalAmount.toLocaleString()}元，您应付手续费${contract.sellerFee.toLocaleString()}元。`,
     relatedId: contract.id,
     relatedType: 'contract',
     hasVoucher: true,

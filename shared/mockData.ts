@@ -145,20 +145,20 @@ export const mockTradeContracts: TradeContract[] = [
   {
     id: 'ctr1', orderId: 'ord2', buyerId: 'ent4', buyerName: '鞍钢集团',
     sellerId: 'e2', sellerName: '宝钢集团', price: 72.0, quantity: 80000,
-    totalAmount: 5760000, fee: 5760, deliveryDate: '2025-06-30',
-    status: 'locked', createdAt: '2025-06-05T09:45:00', contractNo: 'CEA-2025-0605-0001'
+    totalAmount: 5760000, fee: 5760, buyerFee: 5760, sellerFee: 5760, totalFee: 11520,
+    deliveryDate: '2025-06-30', status: 'locked', createdAt: '2025-06-05T09:45:00', contractNo: 'CEA-2025-0605-0001'
   },
   {
     id: 'ctr2', orderId: 'ord_old1', buyerId: 'ent4', buyerName: '鞍钢集团',
     sellerId: 'e1', sellerName: '华能电力集团', price: 70.5, quantity: 100000,
-    totalAmount: 7050000, fee: 7050, deliveryDate: '2025-05-31',
-    status: 'settled', createdAt: '2025-05-20T10:15:00', contractNo: 'CEA-2025-0520-0001'
+    totalAmount: 7050000, fee: 7050, buyerFee: 7050, sellerFee: 7050, totalFee: 14100,
+    deliveryDate: '2025-05-31', status: 'settled', createdAt: '2025-05-20T10:15:00', contractNo: 'CEA-2025-0520-0001'
   },
   {
     id: 'ctr3', orderId: 'ord_old2', buyerId: 'ent7', buyerName: '海螺水泥',
     sellerId: 'ent6', sellerName: '中石油炼化', price: 69.8, quantity: 50000,
-    totalAmount: 3490000, fee: 3490, deliveryDate: '2025-05-31',
-    status: 'settled', createdAt: '2025-05-22T14:30:00', contractNo: 'CEA-2025-0522-0001'
+    totalAmount: 3490000, fee: 3490, buyerFee: 3490, sellerFee: 3490, totalFee: 6980,
+    deliveryDate: '2025-05-31', status: 'settled', createdAt: '2025-05-22T14:30:00', contractNo: 'CEA-2025-0522-0001'
   },
 ];
 

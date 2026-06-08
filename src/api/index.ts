@@ -182,6 +182,14 @@ export const financeAPI = {
     api.post('/finance/monthly-report', { year, month, force }).then(handleResponse<MonthlyReport>),
 };
 
+export interface VoucherInfo {
+  downloadUrl: string;
+  fileName: string;
+  voucherType: string;
+  voucherTypeName: string;
+  content: unknown;
+}
+
 export const notificationAPI = {
   getList: (params?: { userId?: string; userRole?: string; type?: string; isRead?: boolean; limit?: number }): Promise<Notification[]> =>
     api.get('/notifications', { params }).then(handleResponse<Notification[]>),
@@ -195,8 +203,8 @@ export const notificationAPI = {
   markAllRead: (params?: { userId?: string; userRole?: string }): Promise<{ count: number }> =>
     api.put('/notifications/read-all', params || {}).then(handleResponse<{ count: number }>),
   
-  downloadVoucher: (id: string): Promise<{ url: string }> =>
-    api.get(`/notifications/${id}/voucher`).then(handleResponse<{ url: string }>),
+  downloadVoucher: (id: string): Promise<VoucherInfo> =>
+    api.get(`/notifications/${id}/voucher`).then(handleResponse<VoucherInfo>),
 };
 
 export const marketAPI = {
